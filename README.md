@@ -17,6 +17,8 @@ npm run dev
 ## Testing
 See JOURNEY.md for curl commands
 
+On this branch the backend runs on port 5001, so use `localhost:5001` instead of `localhost:3000` in those commands.
+
 ## What You'll Learn
 - HTTP statelessness
 - Session management
