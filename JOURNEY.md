@@ -249,6 +249,12 @@ iii. Only valid session signature gets access to session resource, invalid sessi
 **Test You'll Run:**
 Let's see signed session in action for the same last test setup which we did.
 
+The commands below use the simple sessionIds 1 and 2, but the step-3 code now gives long random ones. On the step-3 branch, with the server running, switch to the simple ids first. The server restarts by itself and counts from 1 again.
+
+```bash
+git restore --source=6b41a3e :/backend/routes/auth.js
+```
+
 Normal user1 logins with credentials: 
 
 ```
@@ -258,7 +264,7 @@ Normal user1 logins with credentials:
 ```
 Response: {"sessionId":1,"sessionSignature":"41402ec10b059bbfed38159d826595d6a72d701e269534f939e2b3f1a0c5b876"}%
 
-Your signature will be different. Use your own in the next commands.
+You get this same signature if your `.env` is a copy of `.env.example`. If you changed SESSION_SECRET, your signature will be different, so use your own in the next commands.
 
 User not only gets sessionId upon login but also gets sessionSignature now.
 
@@ -295,6 +301,11 @@ curl http://localhost:3000/api/user/balance -H "x-session-id: 1" \
 Response: {"error":"Not authenticated"}% 
 Now the user-2 can't simply change the sessionId and access the session resource, we need valid session signature, the signature he got is only valid for sessionId: 2, yes we've got the sessionSignature for sessionId: 1 on the docs for demo purpose, but in real life until the HMAC_SECRET is exposed, nobody can compute valid session signature, only the server can create it and verify easily. This is what signed session protect us with, in the same setup anybody could access another session resource, now we need identity verification for it. This is the patch to previous problem we had.
 
+When you finish, go back to the random ids:
+
+```bash
+git restore :/backend/routes/auth.js
+```
 
 **Why This Matters:**
 Even if someone guesses the sessionId format, they can't create a valid signature. Only those with valid session signature and identity can access the session resource, compared to unsigned session with random linear sessionId, where anybody can access session resource just by switching to another sessionId.
