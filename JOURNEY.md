@@ -5,9 +5,11 @@ breaking them intentionally to understand vulnerabilities, then fixing them.
 
 ## How to Use This Repository
 
+Read this file on the main branch while you switch steps; step-1 has no copy of it.
+
 ### For Learning
 1. Read the **Step Overview** below
-2. Check out the branch for that step: `git checkout step-2-sessions`
+2. Check out the branch for that step: `git checkout step-2`
 3. Read the **What You'll Learn** section
 4. Try the **Exploit** section (yes, break it!)
 5. Understand why it fails
@@ -16,7 +18,7 @@ breaking them intentionally to understand vulnerabilities, then fixing them.
 ### For Code Review
 - Check commit messages (they explain what changed)
 - Use `git log --oneline` to see progression
-- Use `git diff step-1 step-2` to see differences
+- Use `git diff origin/step-1 origin/step-2` to see differences
 
 ---
 
@@ -37,8 +39,9 @@ breaking them intentionally to understand vulnerabilities, then fixing them.
 **Testing:**
 ```bash
 curl http://localhost:3000/public
-curl http://localhost:3000/api/balance  # Returns data without auth!
+curl http://localhost:3000/api/balance
 ```
+The second command returns data without auth!
 
 **The Problem:**
 Balance data should be protected. Anyone can see it.
@@ -68,8 +71,8 @@ Balance data should be protected. Anyone can see it.
 1. Log in and get the sessionId
 ```bash
 curl -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"user_1","password":"password_1"}'
+  -H "Content-Type: application/json" \
+  -d '{"username":"user_1","password":"password_1"}'
 ```
 
 Response: {"sessionId": "1 ( or other linear sequential sessionId)"}
@@ -77,7 +80,7 @@ Response: {"sessionId": "1 ( or other linear sequential sessionId)"}
 2. Use the sessionId to access the protected route
 ```
 curl http://localhost:3000/api/user/balance \
-  -H "x-session-id: 1"
+  -H "x-session-id: 1"
 ```
 
 3. Without sessionId, you get error
@@ -99,17 +102,17 @@ Consider this scenario with two users: user_1 & user_2 ( you can find user crede
 user_1 genuinely logs in as a user by calling the login API:
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/login \                    
-  -H "Content-Type: application/json" \
-  -d '{"username":"user_1","password":"password_1"}'
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"user_1","password":"password_1"}'
 ```
 Response: {"sessionId":1}
 
 Now the user_1 calls the balance API with the sessionId provided.
 
 ```bash
-curl http://localhost:3000/api/user/balance \                           
-  -H "x-session-id: 1"
+curl http://localhost:3000/api/user/balance \
+  -H "x-session-id: 1"
 ```
 Response: {"balance":5000, "currency": "USD"}
 
@@ -123,53 +126,55 @@ This is the reason we switched to a linear sequential ID for Step 2, because it 
 
 The user_1 for secure sessionId may try to tweak it by: 9b6b654bd3456e95c4ca56589fc8e57g something, but finding an active sessionId present on the server is next to impossible. But linear sequential ID gives us a chance to try the exploit, the user can try various sessionId like 2,3… This is the reason why we switched back to linear sequential ID.
 
-Now let’s get back to the exploit experiment, user_1 thinks to try out a new sessionId on the balance endpoint: 
+Now let’s get back to the exploit experiment, user_1 thinks to try out a new sessionId on the balance endpoint: 
 
 ```bash
 curl http://localhost:3000/api/user/balance -H "x-session-id: 2"
 ```
 
-Any guess what will happen? 
+Any guess what will happen? 
 
 Let me tell you what will happen if you look at the codebase balance API ( backend/routes/user.js ), there is a validateSession middleware for protecting the balance API.
 
-Its job is to check whether the request contains the x-session-id header or not. If the header is not present, it throws an error; if the header is present, the middleware validation passes. And the balance API returns the balance of the user linked to the provided sessionId. 
+Its job is to check whether the request contains the x-session-id header or not. If the header is not present, it throws an error; if the header is present, the middleware validation passes. And the balance API returns the balance of the user linked to the provided sessionId. 
 
 On the user_1 calling the balance API with sessionId:2, if the server session has a record with an ID of 2, it sends the balance of that session user; if the sessionId is not present, it throws an error.
 
 Just by passing sessionId we can access other session resources, this is vulnerability on the system and let's exploit it.
 
+First, restart the server: press Ctrl+C in its terminal, then run `npm run dev` again. Sessions are kept in memory, so the sessionIds start from 1 again.
+
 In one completely new terminal, log in as user_1
 
 ```bash
- curl -X POST http://localhost:3000/api/auth/login \                       
-  -H "Content-Type: application/json" \
-  -d '{"username":"user_1","password":"password_1"}'
+ curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"user_1","password":"password_1"}'
 ```
 Response: {"sessionId":1}
 
 In a completely new terminal window, log in as user_2
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/login \                      
-  -H "Content-Type: application/json" \
-  -d '{"username":"user_2","password":"password_2"}'
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"user_2","password":"password_2"}'
 ```
 Response: {"sessionId":2}
 
-Now, in the 1st terminal where the user_1 logged in, you can easily get the balance of the user_1 as: 
+Now, in the 1st terminal where the user_1 logged in, you can easily get the balance of the user_1 as: 
 
 ```bash
-curl http://localhost:3000/api/user/balance \                     
-  -H "x-session-id: 1"
+curl http://localhost:3000/api/user/balance \
+  -H "x-session-id: 1"
 ```
 Response: {"balance":5000, "currency": "USD"}
 
 Now try to switch the sessionId to 2 ( which was granted to user2 )
 
 ```
-curl http://localhost:3000/api/user/balance \                          
-  -H "x-session-id: 2"
+curl http://localhost:3000/api/user/balance \
+  -H "x-session-id: 2"
 ```
 Response: {"balance":10000, "currency": "EUR"}
 
@@ -179,7 +184,7 @@ You might want to understand what the problem is with the un-signed session. Let
 
 ### Vulnerability explained with an Example
 
-The problem is with the sessionId validation. It’s only to check whether you have an ID or not; it doesn’t validate whether that ID belongs to that user or not. It just wants an ID and gives access to resources belonging to it, no matter who provides the ID. 
+The problem is with the sessionId validation. It’s only to check whether you have an ID or not; it doesn’t validate whether that ID belongs to that user or not. It just wants an ID and gives access to resources belonging to it, no matter who provides the ID. 
 
 The best analogy can be given with a school example. You and your friends go to the school. The school provides you with an ID for various purposes. There is an attendance system on school gate. To perform the attendance, you need a valid ID card; without it, you cannot perform the attendance. You can perform the attendance by your ID card, that's normal, but suppose your friend is absent, you have the friends ID card, you just show your friend's ID card at the gate, and voilà, you can do your friend's attendance. The attendance device doesn’t check who is doing your attendance, whether it’s you or your friends; it just wants the card only, and it will do the attendance. It will not check whether you are the one legit to do the attendance, whether that ID card is only assigned to you; it doesn’t do this check. This is the vulnerability and issue we have, which we will solve in the next Step 3: Signed Sessions.
 
@@ -247,11 +252,13 @@ Let's see signed session in action for the same last test setup which we did.
 Normal user1 logins with credentials: 
 
 ```
- curl -X POST http://localhost:3000/api/auth/login \                                            
+ curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"user_1","password":"password_1"}'
 ```
 Response: {"sessionId":1,"sessionSignature":"41402ec10b059bbfed38159d826595d6a72d701e269534f939e2b3f1a0c5b876"}%
+
+Your signature will be different. Use your own in the next commands.
 
 User not only gets sessionId upon login but also gets sessionSignature now.
 
@@ -265,7 +272,7 @@ Response: {"error":"Missing Session Header"}%
 We must also provide x-session-signature additional identity to access session resource, let us provide x-session-signature
 
 ```
-curl http://localhost:3000/api/user/balance -H "x-session-id: 1" \                              
+curl http://localhost:3000/api/user/balance -H "x-session-id: 1" \
  -H 'x-session-signature: 41402ec10b059bbfed38159d826595d6a72d701e269534f939e2b3f1a0c5b876'
 ```
 Response: {"balance":5000,"currency":"USD"}%   
@@ -273,7 +280,7 @@ Response: {"balance":5000,"currency":"USD"}%
 Only after providing session signature they can access session resource, now let's move to our wanna be hacker user2, the user2 logins and get sessionId and sessionSignature
 
 ```
- curl -X POST http://localhost:3000/api/auth/login \                                           
+ curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"user_2","password":"password_2"}'
 ```
@@ -282,7 +289,7 @@ Response: {"sessionId":2,"sessionSignature":"13bdc85c78341b1187a639b7e1d19885d2f
 User2 gets valid sessionId and sessionSignature, now our wanna be hacker tries to change sessionId to other valid sessionId: 1, with the valid session signature he got for sessionId: 2
 
 ```
-curl http://localhost:3000/api/user/balance -H "x-session-id: 1" \                             
+curl http://localhost:3000/api/user/balance -H "x-session-id: 1" \
 -H 'x-session-signature: 13bdc85c78341b1187a639b7e1d19885d2fd177b2969adf3dbb83a892fd3c49e'
 ```
 Response: {"error":"Not authenticated"}% 
@@ -382,19 +389,29 @@ Defense in Depth means securing system as much as possible, we explored various 
 
 Use these commands to explore:
 
+See all commits:
 ```bash
-# See all commits
 git log --oneline
+```
 
-# See what changed in each step
-git show <commit-hash>
+See what changed in one step (use any commit hash from the log):
+```bash
+git show c228f20
+```
 
-# Compare two steps
-git diff step-1 step-2
+Compare two steps:
+```bash
+git diff origin/step-1 origin/step-2
+```
 
-# Checkout an old step
-git checkout step-1  # See code from Step 1
-git checkout main    # Back to latest
+See the code from Step 1:
+```bash
+git checkout step-1
+```
+
+Go back to the latest:
+```bash
+git checkout main
 ```
 
 ---
