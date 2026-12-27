@@ -10,6 +10,7 @@ Step 3: Session-based authentication (HMAC-signed)
 ```bash
 cd backend
 npm install
+cp .env.example .env
 npm run dev
 ```
 
