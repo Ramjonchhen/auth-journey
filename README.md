@@ -7,11 +7,11 @@ breaking it intentionally, and fixing it.
 Step 2: Session-based authentication (unsigned, vulnerable)
 
 ## How to Run
-\`\`\`bash
+```bash
 cd backend
 npm install
 npm run dev
-\`\`\`
+```
 
 ## Testing
 See JOURNEY.md for curl commands
